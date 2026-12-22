@@ -168,7 +168,7 @@ void cdtvInfo(struct devBase * db,struct IOStdReq *iostd);
 void cdtvOptions(struct devBase * db,struct IOStdReq *iostd);
 void hdScsiCmd(struct devBase * db,struct IOStdReq *iostd);
 void setDriveSingleSpeed(struct devBase * db, BOOL enable);
-void DebugSCSIerror(BYTE error, struct SCSICmd *scsiCmd);
+void DebugSCSIerror(int error, struct SCSICmd *scsiCmd);
 
 // task.c
 void devHandler(void);

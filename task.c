@@ -51,6 +51,8 @@ void devHandler(void)
 	//And the device pointers
 	db->scsiReq = NULL;
 	db->scsiPort = NULL;
+	db->nbscsiReq= NULL;
+	db->rdyscsiReq = NULL;
 	timerReq = NULL;
 	timerPort = NULL;
 
@@ -427,6 +429,8 @@ void devHandler(void)
 	   
 	if ( db->scsiReq )
 	{
+		if ( db->nbscsiReq ) alib_DeleteStdIO( db->nbscsiReq );
+		if ( db->rdyscsiReq ) alib_DeleteStdIO( db->rdyscsiReq );
 		if ( db->scsiReq->io_Device ) CloseDevice( (struct IORequest *) db->scsiReq );
 		alib_DeleteStdIO( db->scsiReq);
 	}

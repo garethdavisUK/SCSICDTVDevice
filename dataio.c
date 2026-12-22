@@ -168,7 +168,7 @@ void cdtvSeek(struct devBase * db,struct IOStdReq *iostd){
 
 void cdtvSubQ(struct devBase * db,struct IOStdReq *iostd,BOOL msfmode){
 
-	BYTE error;
+	int error;
 	UBYTE SD_ReadSubChannel[]= { 0x42,0,64,0,0,0,0,0,254,0};// Presents 255 byte buffer
 
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec

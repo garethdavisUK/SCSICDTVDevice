@@ -7,7 +7,7 @@
 
 int driveSetImmediateMode(struct devBase * db, BOOL mode){
 
-	BYTE error;
+	int error;
 	UBYTE SD_SensePage0Eh[]= { 0x1a,8,0x0E,0,254,0};// Presents 255 byte buffer
 	UBYTE SD_SelectPage0Eh[]= { 0x15,16,0,0,20,0}; 	// Send 20 bytes from buffer
 	
@@ -25,7 +25,7 @@ int driveSetImmediateMode(struct devBase * db, BOOL mode){
 		// SCSI command execution error
 		Dbgf(((CONST_STRPTR) "[cdtv] read page 0E failed error=%d\n",error));
 		DebugSCSIerror(error, &db->nbscsiCmd);
-		return 0;
+		return -1;
 	}
 		
 	if (mode) db->nbbuffer[6] = 4;	//set immediate reply and don't stop on track crossing.
@@ -44,12 +44,12 @@ int driveSetImmediateMode(struct devBase * db, BOOL mode){
 		// SCSI command execution error
 		Dbgf(((CONST_STRPTR) "[cdtv] set page 0E failed error=%d\n",error));
 		DebugSCSIerror(error, &db->nbscsiCmd);
-		return 0;
+		return -1;
 	}
 
 	db->immediate = mode;
 
-	return (0);
+	return (1);
 }
 
 void cdtvPlayTrack(struct devBase * db, struct IOStdReq *iostd){
@@ -180,7 +180,7 @@ void cdtvPause(struct devBase * db, struct IOStdReq *iostd, BOOL pause){
 }
 
 void driveStopPlayback(struct devBase * db){
-	BYTE error;
+	int error;
 	UBYTE SD_StopPlay[]= { 0x4e,0,0,0,0,0,0,0,0,0,0,0};
 
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec
@@ -206,7 +206,7 @@ int cdtvMute(struct devBase * db, struct IOStdReq *iostd,  int value, int mode){
     // Sets current drive volume
     // iostd may be null if called outside of a device request context
      
-	BYTE error;
+	int error;
 	UBYTE SD_SensePage0Eh[]= { 0x1a,8,0x0E,0,254,0};// Presents 255 byte buffer
 	UBYTE SD_SelectPage0Eh[]= { 0x15,16,0,0,20,0}; 	// Send 20 bytes from buffer
 

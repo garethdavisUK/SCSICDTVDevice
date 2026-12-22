@@ -21,7 +21,7 @@ BOOL openSCSIdevice(struct devBase * db) {
 	UBYTE bookmark[32] = "";
 
 	BOOL success=TRUE;
-	BYTE temp,error;
+	int error;
 
 	ULONG myID = MAKEBID(BM_MFGID,BM_PRODID); //Bookmark ID
 
@@ -87,8 +87,11 @@ BOOL openSCSIdevice(struct devBase * db) {
 			}
 		}
 		//clone the SCSI structures	
-		db->nbscsiReq=db->scsiReq;
-		db->rdyscsiReq=db->scsiReq;
+		db->nbscsiReq = alib_CreateStdIO(db->scsiPort);
+		db->rdyscsiReq = alib_CreateStdIO(db->scsiPort);
+		CopyMem(db->scsiReq, db->nbscsiReq, sizeof(struct IORequest));
+		CopyMem(db->scsiReq, db->rdyscsiReq, sizeof(struct IORequest));
+
 		
 		// Set up SCSI command structure
 		driveInitSCSIstructure(db); 
@@ -107,9 +110,8 @@ BOOL openSCSIdevice(struct devBase * db) {
 		}		
 
 		// check we have an optical drive connected
-		temp = (db->buffer[0] & 31);
-		if (temp!=5){
-			Dbgf(((CONST_STRPTR)"[cdtv] not an optical drive (found type 0x%02x) - fatal\n",temp));
+		if ((db->buffer[0] & 31)!=5){
+			Dbgf(((CONST_STRPTR)"[cdtv] not an optical drive (found type 0x%02x) - fatal\n",(db->buffer[0] & 31)));
 			success=FALSE;
 			break;
 		}
@@ -455,7 +457,7 @@ void setDriveSingleSpeed(struct devBase * db, BOOL enable){
 }
 
 #if DEBUG
-void DebugSCSIerror(BYTE error, struct SCSICmd *scsiCmd)
+void DebugSCSIerror(int error, struct SCSICmd *scsiCmd)
 {	
 	switch (error)
 	{
@@ -493,5 +495,5 @@ void DebugSCSIerror(BYTE error, struct SCSICmd *scsiCmd)
 	}			
 }
 #else 
-void DebugSCSIerror(BYTE error, struct SCSICmd *scsiCmd){}; //Do nothing
+void DebugSCSIerror(int error, struct SCSICmd *scsiCmd){}; //Do nothing
 #endif
