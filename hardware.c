@@ -86,9 +86,8 @@ BOOL openSCSIdevice(struct devBase * db) {
 				break;
 			}
 		}
-		//clone the SCSI structures	
-		db->nbscsiReq = alib_CreateStdIO(db->scsiPort);
-		db->rdyscsiReq = alib_CreateStdIO(db->scsiPort);
+
+		//Clone the SCSI request structure
 		CopyMem(db->scsiReq, db->nbscsiReq, sizeof(struct IORequest));
 		CopyMem(db->scsiReq, db->rdyscsiReq, sizeof(struct IORequest));
 
@@ -238,34 +237,32 @@ BOOL isUnitReady(struct devBase * db)
 			db->discSummary.LastTrack=0xFF;
 
             Dbg("TestUnitReady - updating TOC - error");
+		} else {
+			// Update disc summary in memory
+			db->discSummary.AddrCtrl = db->rdybuffer[1];
+			db->discSummary.Track = db->rdybuffer[2];
+			db->discSummary.LastTrack = db->rdybuffer[3];
+			db->discSummary.Position.LSN = db->rdybuffer[11] | (db->rdybuffer[10] << 8) | (db->rdybuffer[9] << 16) | (db->rdybuffer[8] << 24);
 		}
-
-
-		// Update disc summary in memory
-		db->discSummary.AddrCtrl = db->rdybuffer[1];
-		db->discSummary.Track = db->rdybuffer[2];
-		db->discSummary.LastTrack = db->rdybuffer[3];
-		db->discSummary.Position.LSN = db->rdybuffer[11] | (db->rdybuffer[10] << 8) | (db->rdybuffer[9] << 16) | (db->rdybuffer[8] << 24);
-
 		
 		// Get the MSF version
 		
 		SD_ReadTOC[1] = 2;
 		db->rdyscsiCmd.scsi_Command=(UBYTE *)SD_ReadTOC;		// command to issue             
-		db->rdyscsiCmd.scsi_CmdLength = sizeof(SD_ReadTOC);	// length of the command        
-		db->rdyscsiCmd.scsi_SenseActual = 0;		
+		db->rdyscsiCmd.scsi_CmdLength = sizeof(SD_ReadTOC);		// length of the command        
+		db->rdyscsiCmd.scsi_SenseActual = 0;					// reset received data count
 
-		error=DoIO( (struct IORequest *) db->rdyscsiReq );			// send it to the device driver
+		error=DoIO( (struct IORequest *) db->rdyscsiReq );		// send it to the device driver
 
 		if (error){
 			// Mark TOC as invalid (only 99 tracks possible)
 			db->discSummary.LastTrack=0xFF;
             Dbg("TestUnitReady - updating MSF TOC - error");
-		}
-
-		db->discSummaryMSF.Minute = db->rdybuffer[9];
-		db->discSummaryMSF.Second = db->rdybuffer[10];
-		db->discSummaryMSF.Frame = db->rdybuffer[11]; 
+		} else {
+			db->discSummaryMSF.Minute = db->rdybuffer[9];
+			db->discSummaryMSF.Second = db->rdybuffer[10];
+			db->discSummaryMSF.Frame = db->rdybuffer[11]; 
+		}	
 
 		// Now get the disc capacity    
 
@@ -277,12 +274,12 @@ BOOL isUnitReady(struct devBase * db)
 
 		if (error){
                 Dbg("TestUnitReady - updating capacity error");
-		}          
+		} else {
+			db->discblocks = db->rdybuffer[3]| (db->rdybuffer[2] << 8) | (db->rdybuffer[1] << 16) | (db->rdybuffer[0] << 24);
+			db->discblocksize = db->rdybuffer[7] | (db->rdybuffer[6] << 8) | (db->rdybuffer[5] << 16) | (db->rdybuffer[4] << 24);
 		
-		db->discblocks = db->rdybuffer[3]| (db->rdybuffer[2] << 8) | (db->rdybuffer[1] << 16) | (db->rdybuffer[0] << 24);
-		db->discblocksize = db->rdybuffer[7] | (db->rdybuffer[6] << 8) | (db->rdybuffer[5] << 16) | (db->rdybuffer[4] << 24);
-		
-		db->framerate=75; // Probably should read this off of the drive, but it's unlikely to be different.
+			db->framerate=75; // Probably should read this off of the drive, but it's unlikely to be different.
+		}
 	}
 
 	if (db->playcdda_ioReq) {

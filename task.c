@@ -91,6 +91,12 @@ void devHandler(void)
 		db->scsiReq = alib_CreateStdIO(db->scsiPort);
 		if (!db->scsiReq) { terminate=TRUE; break;}
 
+		db->nbscsiReq = alib_CreateStdIO(db->scsiPort);
+		if (!db->nbscsiReq) { terminate=TRUE; break;}
+
+		db->rdyscsiReq = alib_CreateStdIO(db->scsiPort);
+		if (!db->rdyscsiReq) { terminate=TRUE; break;}
+
 		//SCSI device opened when required
 
 		timerPort = alib_CreatePort(NULL, 0);
