@@ -69,18 +69,6 @@ void cdtvPlayTrack(struct devBase * db, struct IOStdReq *iostd){
 	SD_PlayTrackIndex[8] = (iostd->io_Length >> 16); // index;
 
 	driveInitSCSIstructure(db); 
-	db->scsiReq->io_Length  = sizeof(struct SCSICmd);
-	db->scsiReq->io_Data    = (APTR)&db->scsiCmd;
-	db->scsiReq->io_Command = HD_SCSICMD;
-	db->scsiReq->io_Flags	= 0;
-
-	db->scsiCmd.scsi_Data = (UWORD *)db->buffer;			  
-	db->scsiCmd.scsi_Length = BUFSIZE;					      
-	db->scsiCmd.scsi_Flags = SCSIF_AUTOSENSE|SCSIF_READ;  
-													 
-	db->scsiCmd.scsi_SenseData =(UBYTE *)db->sense;			     
-	db->scsiCmd.scsi_SenseLength = SENSESIZE;			     
-
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_PlayTrackIndex;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_PlayTrackIndex);	// length of the command        
 
@@ -177,7 +165,6 @@ void cdtvPause(struct devBase * db, struct IOStdReq *iostd, BOOL pause){
 	if (!pause) SD_Pause[8]=1; // Set resume bit
 
 	driveInitSCSIstructure_nb(db); 
-
 	db->nbscsiCmd.scsi_Command=(UBYTE *)SD_Pause;		// command to issue             
 	db->nbscsiCmd.scsi_CmdLength = sizeof(SD_Pause);	// length of the command        
 
