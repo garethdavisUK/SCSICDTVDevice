@@ -143,12 +143,15 @@ void devHandler(void)
 	// SCSI device not opened at this point, wait for second message
 	// Diskchange timer won't be set until SCSI init has completed
 
+	// Calculate signal bits
+	cmdSig=1 << db->devPort->mp_SigBit;
+	nbcmdSig=1 << db->nbdevPort->mp_SigBit;		
+	timerSig=1 << timerPort->mp_SigBit;
+	taskSig=1 << db->taskPort->mp_SigBit;
+
 	while (!terminate) 
 	{
-		cmdSig=1 << db->devPort->mp_SigBit;
-		nbcmdSig=1 << db->nbdevPort->mp_SigBit;		
-		timerSig=1 << timerPort->mp_SigBit;
-		taskSig=1 << db->taskPort->mp_SigBit;
+
 		
 		signal = Wait(cmdSig | nbcmdSig | timerSig | taskSig);
 
@@ -186,8 +189,6 @@ void devHandler(void)
 			//Safe to do other things now...
 
 			isUnitReady(db); //Check for diskchange
-
-			if (db->playcdda_ioReq && db->abortPending) abortCurrentPlay(db); // Check for pending abortIO
 
 			if (db->playcdda_ioReq){ // Check state of CDDA playback if open ioreq
 
