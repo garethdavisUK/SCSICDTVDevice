@@ -200,12 +200,12 @@ void devHandler(void)
 				switch (db->discSubQ.Status){
 					case SQSTAT_PLAYING:
 						// Playing - nothing to do
-						Dbgf(((CONST_STRPTR) "[cdtv] playing track %02ld %02ld:%02ld disc %02ld:%02ld\n",(ULONG)db->discSubQ.Track,(ULONG)db->discSubQ.TrackPosition.MSF.Minute,(ULONG)db->discSubQ.TrackPosition.MSF.Second,(ULONG)db->discSubQ.DiskPosition.MSF.Minute,(ULONG)db->discSubQ.DiskPosition.MSF.Second));
+						//Dbgf(((CONST_STRPTR) "[cdtv] playing track %02ld %02ld:%02ld disc %02ld:%02ld\n",(ULONG)db->discSubQ.Track,(ULONG)db->discSubQ.TrackPosition.MSF.Minute,(ULONG)db->discSubQ.TrackPosition.MSF.Second,(ULONG)db->discSubQ.DiskPosition.MSF.Minute,(ULONG)db->discSubQ.DiskPosition.MSF.Second));
 						break;
 
 					case SQSTAT_PAUSED:
 						// Paused - nothing to do
-						Dbg("audio paused");
+						//Dbg("audio paused");
 						break;
 						
 					case SQSTAT_DONE:
@@ -222,9 +222,14 @@ void devHandler(void)
 
 					case SQSTAT_ERROR:
 						// Playback stopped due to error
+						Dbg("audio playback error");
 
+						db->playcdda_ioReq->io_Error = CDERR_ABORTED;
+						ReplyMsg(&db->playcdda_ioReq->io_Message);							
+						db->playcdda_ioReq = NULL;
+						break;
 					case SQSTAT_NOSTAT:
-						// No audio status available (probably terminated by other request)
+						// No audio status available
 
 					default:
 						// Anything else
@@ -235,9 +240,14 @@ void devHandler(void)
 			
 			//Rechedule timer (poll quicker when playing audio)
 			timerReq->tr_node.io_Command 	= TR_ADDREQUEST;
-			if (db->playcdda_ioReq) timerReq->tr_time.tv_secs = 1;
-				else timerReq->tr_time.tv_secs		= DISKCHANGE_CHECK_INTERVAL;
-			timerReq->tr_time.tv_micro		= 0;
+			if (db->playcdda_ioReq) {
+				// Poll quicker when playing audio to update subcode status
+				timerReq->tr_time.tv_micro = 250000; //4 times a second
+				timerReq->tr_time.tv_secs = 0;
+			} else {
+				timerReq->tr_time.tv_secs		= DISKCHANGE_CHECK_INTERVAL;
+				timerReq->tr_time.tv_micro		= 0;
+			}
 			SendIO ((struct IORequest*)timerReq);
 
 		} // end if timer signal
@@ -309,11 +319,13 @@ void devHandler(void)
 						break;
 
 					case CDTV_SUBQLSN:
-						cdtvSubQ(db,nbiostd,FALSE);
+						//Copy to ioreq from devbase
+						CopyMem(&db->discSubQ, nbiostd->io_Data, sizeof (struct CDSubQ));
 						break;
 						
 					case CDTV_SUBQMSF:
-						cdtvSubQ(db,nbiostd,TRUE);
+						//Copy to ioreq from devbase
+						CopyMem(&db->discSubQ, nbiostd->io_Data, sizeof (struct CDSubQ));
 						break;
 						
 					default: // This should never execute - but catch anyway

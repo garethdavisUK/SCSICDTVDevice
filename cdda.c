@@ -89,7 +89,8 @@ void cdtvPlayTrack(struct devBase * db, struct IOStdReq *iostd){
 		return;
 	}
 
-	// Start cdda polling
+	//Invalidate current subQ status, Start cdda polling
+	db->discSubQ.Status = SQSTAT_NOSTAT;
 	db->abortPending = FALSE;
 
 	// Result monitored in unit ready polling loop
@@ -166,6 +167,8 @@ BOOL drivePlay(struct devBase * db, ULONG offset, ULONG length, BOOL lsn, BOOL p
 		DebugSCSIerror(error, &db->scsiCmd);
 		return FALSE;
 	}
+
+	db->discSubQ.Status = SQSTAT_NOSTAT; //Invalidate current subQ status
 
 	if (!poke) {
 		// If not poking an existing play start cdda polling

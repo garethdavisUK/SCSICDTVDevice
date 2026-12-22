@@ -440,7 +440,6 @@ static void __attribute__((used)) beginIO(struct devBase *db asm("a6"), struct I
 
 		//Immediate (non blocking) commands for queue that don't require disc present
         case CDTV_MUTE:        
-        case CDTV_STOPPLAY:
 		case CDTV_INFO: 
         case HD_SCSICMD: // Treating as non blocking as we don't know what's been requested
             thisReq->io_Flags &= ~IOF_QUICK;
@@ -456,6 +455,7 @@ static void __attribute__((used)) beginIO(struct devBase *db asm("a6"), struct I
         case CDTV_READ:
         case CDTV_READXL:
 		case CDTV_SEEK:
+        case CDTV_STOPPLAY:
         case CDTV_TOCLSN:
         case CDTV_TOCMSF:
 			thisReq->io_Flags &= ~IOF_QUICK;

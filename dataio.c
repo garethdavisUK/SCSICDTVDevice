@@ -166,58 +166,6 @@ void cdtvSeek(struct devBase * db,struct IOStdReq *iostd){
 		
 }
 
-void cdtvSubQ(struct devBase * db,struct IOStdReq *iostd,BOOL msfmode){
-
-	int error;
-	UBYTE SD_ReadSubChannel[]= { 0x42,0,64,0,0,0,0,0,254,0};// Presents 255 byte buffer
-
-	struct ExecBase *SysBase = db->SysBase; // Restore Exec
-
-	if (!db->playcdda_ioReq || !msfmode){
-		// Need to update the in memory copy first
-
-		if (msfmode) SD_ReadSubChannel[1]=2;
-		
-		initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense);
-		db->nbscsiCmd.scsi_Command=(UBYTE *)SD_ReadSubChannel;		// command to issue             
-		db->nbscsiCmd.scsi_CmdLength = sizeof(SD_ReadSubChannel);	// length of the command        
-
-		error=DoIO( (struct IORequest *) db->nbscsiReq );
-
-		if (error){
-			// SCSI command execution error
-			Dbg("fetch qsub read fail");
-			db->discSubQ.Status = SQSTAT_NOTVALID;
-			iostd->io_Error = CDERR_ABORTED;
-			return;
-		}
-
-		//Update common elements
-		db->discSubQ.Status = db->rdybuffer[1];
-		db->discSubQ.AddrCtrl = db->rdybuffer[5];
-		db->discSubQ.Track  = db->rdybuffer[6]; 	
-		db->discSubQ.Index = db->rdybuffer[7];
-
-		db->discSubQ.ValidUPC = 0; //Not supported on CDTV, so not checking here
-
-		if (msfmode){
-			db->discSubQ.DiskPosition.MSF.Minute = db->nbbuffer[9];
-			db->discSubQ.DiskPosition.MSF.Second = db->nbbuffer[10];
-			db->discSubQ.DiskPosition.MSF.Frame = db->nbbuffer[11];
-			db->discSubQ.TrackPosition.MSF.Minute = db->nbbuffer[13];
-			db->discSubQ.TrackPosition.MSF.Second = db->nbbuffer[14];
-			db->discSubQ.TrackPosition.MSF.Frame = db->nbbuffer[15];
-		} else {
-			db->discSubQ.DiskPosition.LSN =  db->nbbuffer[11] | (db->nbbuffer[10] << 8) | (db->nbbuffer[9] << 16) | (db->nbbuffer[8] << 24);
-			db->discSubQ.TrackPosition.LSN = db->nbbuffer[15] | (db->nbbuffer[14] << 8) | (db->nbbuffer[13] << 16) | (db->nbbuffer[12] << 24);
-		}
-
-	}
-
-	// Copy in memory structure to caller's structure
-	CopyMem(&db->discSubQ, iostd->io_Data, sizeof (struct CDSubQ));
-
-}
 
 ULONG driveRead(struct devBase * db, ULONG discaddress, ULONG lengthinbytes, APTR iostdbufptr, BOOL allowAbort){
 	ULONG startblock, totalbytesread, bytesread, tocopy, remainbytes;
