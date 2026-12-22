@@ -378,18 +378,10 @@ USHORT driveReadBlocks(struct devBase * db, ULONG startblock, USHORT blockstofet
 
 	//Dbgf(((CONST_STRPTR) "[cdtv] read 0x%lx blocks from 0x%lx\n",blockstofetch, startblock));
 
-	db->scsiReq->io_Length  = sizeof(struct SCSICmd);
-	db->scsiReq->io_Data    = (APTR)&db->scsiCmd;
-	db->scsiReq->io_Command = HD_SCSICMD;
-	db->scsiReq->io_Flags	= 0;
-
-	db->scsiCmd.scsi_Flags = SCSIF_AUTOSENSE|SCSIF_READ;  													 
-	db->scsiCmd.scsi_SenseData =(UBYTE *)db->sense;			     
-	db->scsiCmd.scsi_SenseLength = SENSESIZE;			     
+	driveInitSCSIstructure(db);
 
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_ReadCmd;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_ReadCmd);	// length of the command        
-	db->scsiCmd.scsi_SenseActual = 0;					// reset received data count 
 
 	// Set SCSI to write to read buffer
 	db->scsiCmd.scsi_Data = readbufptr;
@@ -463,30 +455,42 @@ void cdtvReadXL(struct devBase * db,struct IOStdReq *readReq){
 
 		Dbgf(((CONST_STRPTR) "[cdtv] readxl node ptr 0x%lx buf 0x%lx len 0x%lx  - total 0x%lx\n",currentNode, currentNode->Buffer, currentNode->Length, bytesread));
 
-		if (currentNode->Buffer!=NULL && currentNode->Length!=0){
-			// Node has a buffer and non zero length - perform the read
-			thislength = currentNode->Length;
-			if (thislength + bytesread > byteslength) thislength = byteslength - bytesread; // Don't read more than was requested
+		if (currentNode->Length!=0){
+			// Node is non zero length
 
-			thisread= driveRead(db,(startaddress + bytesread), thislength, currentNode->Buffer, FALSE);
-			currentNode->Actual = thisread;
-			bytesread += thisread;
+			if (currentNode->Buffer!=NULL){
+				// Node also has a buffer - perform the read
 
-			if (thisread == 0){
-				// ioError received
-				Dbg("ReadXL ioError");
-				readReq->io_Error = CDERR_ABORTED;
-				return;
-			} 
+				thislength = currentNode->Length;
+				if (thislength + bytesread > byteslength) thislength = byteslength - bytesread; // Don't read more than was requested
+
+				thisread= driveRead(db,(startaddress + bytesread), thislength, currentNode->Buffer, FALSE);
+				currentNode->Actual = thisread;
+				bytesread += thisread;
+
+				if (thisread == 0){
+					// ioError received
+					Dbg("ReadXL ioError");
+					readReq->io_Error = CDERR_ABORTED;
+					setDriveSingleSpeed(db,FALSE); //Reset drive speed
+					return;
+				} 
+			} else {
+				// Null buffer node is a seek, add it to bytes read without reading
+				Dbgf(((CONST_STRPTR) "[cdtv] readxl node 0x%lx has no buffer - skipping\n",currentNode));
+				currentNode->Actual = currentNode->Length;
+				bytesread += currentNode->Length;
+			}
 
 			if (currentNode->DoneFunc != NULL){
-				// This node has a completion function - trigger it now that the read is done
+				// This node has a completion function - trigger it now 
 				completeInt.is_Node.ln_Type = NT_UNKNOWN;
 				completeInt.is_Code = (APTR) currentNode->DoneFunc; // Trigger the complete function
 				completeInt.is_Data = NULL; // No data to pass
 				completeInt.is_Node.ln_Pri = +32;
 				regA2 = (APTR)(currentNode); // Pass pointer to current node in A2 as argument to the complete function 
 				Cause(&completeInt);
+				Dbg("callback");
 			}
 
 			if (bytesread >= byteslength){
@@ -494,25 +498,23 @@ void cdtvReadXL(struct devBase * db,struct IOStdReq *readReq){
 				Dbg("ReadXL done");
 				db->blocking_ioReq->io_Error = 0;
 				db->blocking_ioReq->io_Actual = bytesread;
+				setDriveSingleSpeed(db,FALSE); //Reset drive speed
 				return;			
 			}
 
 			if (db->abortPending){
-				// AbortIO signal received
+				// Still more to read but AbortIO signal received - return now
 				Dbg("ReadXL aborted");
 				db->blocking_ioReq->io_Error = CDERR_ABORTED;
 				db->blocking_ioReq->io_Actual = bytesread;
+				setDriveSingleSpeed(db,FALSE); //Reset drive speed
 				return;
 			} 
 		} else {
 			
-			// This node has no buffer or zero length
-			if (currentNode->Length==0) break; //Zero length node is end of list
+			//Zero length node is end of list
+			break; 
 
-			// Null buffer node is a seek, add it to bytes read without reading
-			Dbgf(((CONST_STRPTR) "[cdtv] readxl node 0x%lx has no buffer - skipping\n",currentNode));
-			currentNode->Actual = currentNode->Length;
-			bytesread += currentNode->Length;
 		}
 
         /* Move to the next node */
