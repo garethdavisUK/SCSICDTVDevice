@@ -81,7 +81,7 @@ void cdtvGetTOC(struct devBase * db,struct IOStdReq *iostd,BOOL msfmode){
 
 	// Now read actual TOC entries
 
-	driveInitSCSIstructure(db); 
+	initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense); 
 	SD_ReadTOC[6] = iostd->io_Offset;				// Set start track	
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_ReadTOC;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_ReadTOC);	    
@@ -150,7 +150,7 @@ void cdtvSeek(struct devBase * db,struct IOStdReq *iostd){
 	SD_Seek[4] = (blockaddress & 0x0000ff00) >> 8;
 	SD_Seek[5] = (blockaddress & 0x000000ff);
 
-	driveInitSCSIstructure(db); 
+	initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense); 
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_Seek;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_Seek);	// length of the command        
 
@@ -178,7 +178,7 @@ void cdtvSubQ(struct devBase * db,struct IOStdReq *iostd,BOOL msfmode){
 
 		if (msfmode) SD_ReadSubChannel[1]=2;
 		
-		driveInitSCSIstructure_nb(db); 
+		initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense);
 		db->nbscsiCmd.scsi_Command=(UBYTE *)SD_ReadSubChannel;		// command to issue             
 		db->nbscsiCmd.scsi_CmdLength = sizeof(SD_ReadSubChannel);	// length of the command        
 
@@ -378,7 +378,7 @@ USHORT driveReadBlocks(struct devBase * db, ULONG startblock, USHORT blockstofet
 
 	//Dbgf(((CONST_STRPTR) "[cdtv] read 0x%lx blocks from 0x%lx\n",blockstofetch, startblock));
 
-	driveInitSCSIstructure(db);
+	initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense);
 
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_ReadCmd;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_ReadCmd);	// length of the command        

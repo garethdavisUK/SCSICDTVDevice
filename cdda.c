@@ -15,7 +15,7 @@ int driveSetImmediateMode(struct devBase * db, BOOL mode){
 
 	db->immediate = mode;
 		
-	driveInitSCSIstructure_nb(db); 
+	initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense);
 	db->nbscsiCmd.scsi_Command=(UBYTE *)SD_SensePage0Eh;		// command to issue             
 	db->nbscsiCmd.scsi_CmdLength = sizeof(SD_SensePage0Eh);	// length of the command        
 
@@ -68,7 +68,7 @@ void cdtvPlayTrack(struct devBase * db, struct IOStdReq *iostd){
 		else SD_PlayTrackIndex[7] = iostd->io_Length;
 	SD_PlayTrackIndex[8] = (iostd->io_Length >> 16); // index;
 
-	driveInitSCSIstructure(db); 
+	initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense); 
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_PlayTrackIndex;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_PlayTrackIndex);	// length of the command        
 
@@ -137,7 +137,7 @@ BOOL drivePlay(struct devBase * db, ULONG offset, ULONG length, BOOL lsn, BOOL p
 		Dbgf(((CONST_STRPTR) "[cdtv] %02ld:%02ld.%02ld to %02ld:%02ld.%02ld\n",(ULONG)SD_Play[3],(ULONG)SD_Play[4],(ULONG)SD_Play[5],(ULONG)SD_Play[6],(ULONG)SD_Play[7],(ULONG)SD_Play[8]));
 	}
 
-	driveInitSCSIstructure(db); 
+	initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense); 
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_Play;		// command to issue 
 	
 	// length of the command  
@@ -172,7 +172,7 @@ void cdtvPause(struct devBase * db, struct IOStdReq *iostd, BOOL pause){
 
 	if (!pause) SD_Pause[8]=1; // Set resume bit
 
-	driveInitSCSIstructure_nb(db); 
+	initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense); 
 	db->nbscsiCmd.scsi_Command=(UBYTE *)SD_Pause;		// command to issue             
 	db->nbscsiCmd.scsi_CmdLength = sizeof(SD_Pause);	// length of the command        
 
@@ -193,7 +193,7 @@ void driveStopPlayback(struct devBase * db){
 
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec
 
-	driveInitSCSIstructure_nb(db); 
+	initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense);
 	db->nbscsiCmd.scsi_Command=(UBYTE *)SD_StopPlay;	// command to issue             
 	db->nbscsiCmd.scsi_CmdLength = sizeof(SD_StopPlay);	// length of the command       
 
@@ -220,7 +220,7 @@ int cdtvMute(struct devBase * db, struct IOStdReq *iostd,  int value, int mode){
 
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec
 
-	driveInitSCSIstructure_nb(db); 
+	initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense);
 	db->nbscsiCmd.scsi_Command=(UBYTE *)SD_SensePage0Eh;		// command to issue             
 	db->nbscsiCmd.scsi_CmdLength = sizeof(SD_SensePage0Eh);	// length of the command        
 

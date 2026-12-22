@@ -65,6 +65,11 @@ BOOL openSCSIdevice(struct devBase * db) {
 			Dbgf(((CONST_STRPTR)"[cdtv] Could not read bookmark (Error code: %ld)\n",(ULONG)error));
 		}
 		
+		//Close and clean up bookmark device
+		CloseDevice((struct IORequest*)BMIOReq);
+		alib_DeleteStdIO(BMIOReq);
+		alib_DeletePort(BMReadPort);
+
 		break; //Read complete
 	}
 
@@ -93,7 +98,7 @@ BOOL openSCSIdevice(struct devBase * db) {
 
 		
 		// Set up SCSI command structure
-		driveInitSCSIstructure(db); 
+		initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense); 
 
 		// Do a SCSI Unit Inquiry to confirm it's an optical drive
 		UBYTE SD_Inquiry[]	= { 0x12,0,0,0,254,0 };
@@ -135,36 +140,18 @@ BOOL openSCSIdevice(struct devBase * db) {
 	return(success);
 }
 
-void driveInitSCSIstructure(struct devBase * db){
-	// Sets up SCSI command structure for db->scsiReq 
+void initSCSICmd(struct IOStdReq **req, struct SCSICmd *cmd, UBYTE *buffer, UBYTE *sense) {
+	(*req)->io_Length  = sizeof(struct SCSICmd);
+	(*req)->io_Data    = (APTR)cmd;
+	(*req)->io_Command = HD_SCSICMD;
+	(*req)->io_Flags	= 0;
 
-	db->scsiReq->io_Length  = sizeof(struct SCSICmd);
-	db->scsiReq->io_Data    = (APTR)&db->scsiCmd;
-	db->scsiReq->io_Command = HD_SCSICMD;
-	db->scsiReq->io_Flags	= 0;
-
-	db->scsiCmd.scsi_Data = (UWORD *)db->buffer;			  
-	db->scsiCmd.scsi_Length = BUFSIZE;					      
-	db->scsiCmd.scsi_Flags = SCSIF_AUTOSENSE|SCSIF_READ;  
-													 
-	db->scsiCmd.scsi_SenseData =(UBYTE *)db->sense;			     
-	db->scsiCmd.scsi_SenseLength = SENSESIZE;			     
-	db->scsiCmd.scsi_SenseActual = 0;
-}
-
-void driveInitSCSIstructure_nb(struct devBase * db){
-	db->nbscsiReq->io_Length  = sizeof(struct SCSICmd);
-	db->nbscsiReq->io_Data    = (APTR)&db->nbscsiCmd;
-	db->nbscsiReq->io_Command = HD_SCSICMD;
-	db->nbscsiReq->io_Flags	= 0;
-
-	db->nbscsiCmd.scsi_Data = (UWORD *)db->nbbuffer;			  
-	db->nbscsiCmd.scsi_Length = BUFSIZE;					      
-	db->nbscsiCmd.scsi_Flags = SCSIF_AUTOSENSE|SCSIF_READ;  
-													 
-	db->nbscsiCmd.scsi_SenseData =(UBYTE *)db->nbsense;			     
-	db->nbscsiCmd.scsi_SenseLength = SENSESIZE;			            
-	db->nbscsiCmd.scsi_SenseActual = 0;	
+    cmd->scsi_Data = (UWORD *)buffer;
+    cmd->scsi_Length = BUFSIZE;
+    cmd->scsi_Flags = SCSIF_AUTOSENSE | SCSIF_READ;
+    cmd->scsi_SenseData = (UBYTE *)sense;
+    cmd->scsi_SenseLength = SENSESIZE;
+    cmd->scsi_SenseActual = 0;
 }
 
 BOOL isUnitReady(struct devBase * db)
@@ -182,18 +169,7 @@ BOOL isUnitReady(struct devBase * db)
 	
 	// Uses own structures and buffers as may be called concurrently to other commands by timer interrupt
 	
-	db->rdyscsiReq->io_Length  = sizeof(struct SCSICmd);
-	db->rdyscsiReq->io_Data    = (APTR)&db->rdyscsiCmd;
-	db->rdyscsiReq->io_Command = HD_SCSICMD;
-	db->rdyscsiReq->io_Flags	= 0;
-
-	db->rdyscsiCmd.scsi_Data = (UWORD *)db->rdybuffer;			  
-	db->rdyscsiCmd.scsi_Length = BUFSIZE;					      
-	db->rdyscsiCmd.scsi_Flags = SCSIF_AUTOSENSE|SCSIF_READ;  
-													 
-	db->rdyscsiCmd.scsi_SenseData =(UBYTE *)db->rdysense;			     
-	db->rdyscsiCmd.scsi_SenseLength = SENSESIZE;			     
-
+	initSCSICmd(&db->rdyscsiReq, &db->rdyscsiCmd, (UBYTE *)db->rdybuffer, (UBYTE *)db->rdysense);	
 	db->rdyscsiCmd.scsi_Command=(UBYTE *)SD_UnitReady;		// command to issue             
 	db->rdyscsiCmd.scsi_CmdLength = sizeof(SD_UnitReady);	// length of the command        
 	db->rdyscsiCmd.scsi_SenseActual = 0;						// reset received data count    
@@ -327,7 +303,7 @@ void cdtvISROM(struct devBase * db,struct IOStdReq *iostd){
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec
 
 	// Media type held in Page Sense reply
-	driveInitSCSIstructure_nb(db); 
+	initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense);
 	db->nbscsiCmd.scsi_Command=(UBYTE *)SD_SensePage0Eh;		// command to issue             
 	db->nbscsiCmd.scsi_CmdLength = sizeof(SD_SensePage0Eh);	// length of the command        
 
@@ -378,7 +354,7 @@ BOOL cdtvSetMotor(struct devBase * db,struct IOStdReq *iostd,BOOL start){
 	if (start) SD_StartStopUnit[4]=1;
 	
 
-	driveInitSCSIstructure(db); 
+	initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense); 
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_StartStopUnit;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_StartStopUnit);	// length of the command        
 
@@ -437,7 +413,7 @@ void setDriveSingleSpeed(struct devBase * db, BOOL enable){
 	
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec	
 
-	driveInitSCSIstructure(db); 
+	initSCSICmd(&db->scsiReq, &db->scsiCmd, (UBYTE *)db->buffer, (UBYTE *)db->sense);
 	db->scsiCmd.scsi_Command=(UBYTE *)SD_SetSingleSpeed;		// command to issue             
 	db->scsiCmd.scsi_CmdLength = sizeof(SD_SetSingleSpeed);		// length of the command        
 

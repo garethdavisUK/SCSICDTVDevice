@@ -159,8 +159,7 @@ void cdtvReadXL(struct devBase * db,struct IOStdReq *readReq);
 
 // hardware.c
 BOOL openSCSIdevice(struct devBase * db);
-void driveInitSCSIstructure(struct devBase * db);
-void driveInitSCSIstructure_nb(struct devBase * db);
+void initSCSICmd(struct IOStdReq **req, struct SCSICmd *cmd, UBYTE *buffer, UBYTE *sense);
 BOOL isUnitReady(struct devBase * db);
 void cdtvISROM(struct devBase * db,struct IOStdReq *iostd);
 BOOL cdtvSetMotor(struct devBase * db,struct IOStdReq *iostd,BOOL start);
