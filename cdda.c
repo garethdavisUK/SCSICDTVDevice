@@ -12,8 +12,6 @@ int driveSetImmediateMode(struct devBase * db, BOOL mode){
 	UBYTE SD_SelectPage0Eh[]= { 0x15,16,0,0,20,0}; 	// Send 20 bytes from buffer
 	
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec
-
-	db->immediate = mode;
 		
 	initSCSICmd(&db->nbscsiReq, &db->nbscsiCmd, (UBYTE *)db->nbbuffer, (UBYTE *)db->nbsense);
 	db->nbscsiCmd.scsi_Command=(UBYTE *)SD_SensePage0Eh;		// command to issue             
@@ -25,7 +23,7 @@ int driveSetImmediateMode(struct devBase * db, BOOL mode){
 		// SCSI command execution error
 		Dbgf(((CONST_STRPTR) "[cdtv] read page 0E failed error=%d\n",error));
 		DebugSCSIerror(error, &db->nbscsiCmd);
-		return -1;
+		return FALSE;
 	}
 		
 	if (mode) db->nbbuffer[6] = 4;	//set immediate reply and don't stop on track crossing.
@@ -44,12 +42,12 @@ int driveSetImmediateMode(struct devBase * db, BOOL mode){
 		// SCSI command execution error
 		Dbgf(((CONST_STRPTR) "[cdtv] set page 0E failed error=%d\n",error));
 		DebugSCSIerror(error, &db->nbscsiCmd);
-		return -1;
+		return FALSE;
 	}
 
 	db->immediate = mode;
 
-	return (1);
+	return TRUE;
 }
 
 void cdtvPlayTrack(struct devBase * db, struct IOStdReq *iostd){
@@ -59,7 +57,14 @@ void cdtvPlayTrack(struct devBase * db, struct IOStdReq *iostd){
 
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec
 
-	if (!db->immediate) driveSetImmediateMode(db,TRUE);
+	if (!db->immediate) {
+		if (!driveSetImmediateMode(db,TRUE)){
+			// Failed to set immediate mode
+			Dbg("immediate mode fail");
+			iostd->io_Error = CDERR_ABORTED;
+			return;
+		}
+	}
 
 
 	SD_PlayTrackIndex[4] = iostd->io_Offset; // Start track
@@ -81,6 +86,7 @@ void cdtvPlayTrack(struct devBase * db, struct IOStdReq *iostd){
 		Dbgf(((CONST_STRPTR) "[cdtv] play failed %d\n",error));
 		DebugSCSIerror(error, &db->scsiCmd);
 		iostd->io_Error = CDERR_ABORTED;
+		return;
 	}
 
 	// Start cdda polling
@@ -98,7 +104,13 @@ BOOL drivePlay(struct devBase * db, ULONG offset, ULONG length, BOOL lsn, BOOL p
 
 	struct ExecBase *SysBase = db->SysBase; // Restore Exec
 
-	if (!db->immediate) driveSetImmediateMode(db,TRUE);
+	if (!db->immediate) {
+		if (!driveSetImmediateMode(db,TRUE)){
+			// Failed to set immediate mode
+			Dbg("immediate mode fail");
+			return FALSE;
+		}
+	}
 
 	if (lsn){
 		// Request is LSN
