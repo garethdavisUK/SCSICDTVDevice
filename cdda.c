@@ -122,10 +122,18 @@ BOOL drivePlay(struct devBase * db, ULONG offset, ULONG length, BOOL lsn, BOOL p
 		SD_Play[4] = (offset & 0x0000ff00) >> 8;
 		SD_Play[5] = (offset & 0x000000ff);
 
-		SD_Play[6] = (length & 0x00ff0000) >> 16;
-		SD_Play[7] = (length & 0x0000ff00) >> 8;
-		SD_Play[8] = (length & 0x000000ff);
-
+		if (((length & 0x00ff0000) >> 16) == 255){
+			// Replace length 255 minutes with actual length of CD
+			// This fixes playback on the built in CD player
+			SD_Play[6] = db->discSummaryMSF.Minute;
+			SD_Play[7] = db->discSummaryMSF.Second;
+			SD_Play[8] = db->discSummaryMSF.Frame;
+		} else {
+			// Play to requested length
+			SD_Play[6] = (length & 0x00ff0000) >> 16;
+			SD_Play[7] = (length & 0x0000ff00) >> 8;
+			SD_Play[8] = (length & 0x000000ff);
+		}
 		Dbgf(((CONST_STRPTR) "[cdtv] %02ld:%02ld.%02ld to %02ld:%02ld.%02ld\n",(ULONG)SD_Play[3],(ULONG)SD_Play[4],(ULONG)SD_Play[5],(ULONG)SD_Play[6],(ULONG)SD_Play[7],(ULONG)SD_Play[8]));
 	}
 
